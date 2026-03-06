@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Midnight Nexus | System Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --obsidian: #020406;
+            --cold-cyan: #00f2ff;
+            --midnight: #0a0c12;
+            --border: rgba(0, 242, 255, 0.15);
+            --text: #a0a0a0;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Orbitron', sans-serif; }
+
+        body { background-color: var(--obsidian); color: var(--text); min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; }
+
+        .bg-fx { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle at 50% 50%, #10141d 0%, var(--obsidian) 100%); z-index: -1; }
+
+        .container { width: 100%; max-width: 500px; background: var(--midnight); border: 1px solid var(--border); border-radius: 20px; padding: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.8); }
+
+        h2 { color: var(--cold-cyan); font-size: 0.8rem; letter-spacing: 3px; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 10px; text-transform: uppercase; }
+
+        input { background: #000; border: 1px solid var(--border); color: var(--cold-cyan); padding: 10px; width: 100%; border-radius: 5px; margin-bottom: 15px; font-size: 0.7rem; }
+
+        /* State Tracker */
+        .state-track { margin-bottom: 30px; position: relative; }
+        .node-group { display: flex; justify-content: space-between; align-items: center; padding: 0 5px; }
+        .node { width: 12px; height: 12px; border-radius: 50%; background: #000; border: 2px solid var(--border); transition: 0.3s; }
+        .node.active { background: var(--cold-cyan); border-color: var(--cold-cyan); box-shadow: 0 0 10px var(--cold-cyan); }
+        .state-labels { display: flex; justify-content: space-between; font-size: 0.5rem; color: var(--text); margin-top: 10px; letter-spacing: 2px; }
+
+        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+        button { padding: 10px; background: transparent; border: 1px solid var(--cold-cyan); color: var(--cold-cyan); cursor: pointer; font-size: 0.6rem; letter-spacing: 1px; transition: 0.3s; }
+        button:hover { background: var(--cold-cyan); color: var(--obsidian); }
+
+        .history-item { background: #000; padding: 10px; margin-top: 10px; border-radius: 5px; display: flex; justify-content: space-between; align-items: center; font-size: 0.65rem; border-left: 2px solid var(--cold-cyan); }
+        .del-btn { border: none; color: #ff3333; background: transparent; font-size: 1rem; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="bg-fx"></div>
+
+<div class="container">
+    <h2>Velocity Tracker</h2>
+    
+    <div class="state-track">
+        <div class="node-group">
+            <div class="node active" id="n-start"></div>
+            <div class="node" id="n-running"></div>
+            <div class="node" id="n-end"></div>
+        </div>
+        <div class="state-labels"><span>START</span><span>RUNNING</span><span>END</span></div>
+    </div>
+
+    <input type="date" id="workDate">
+    <input type="text" id="taskName" placeholder="TASK ID / DESCRIPTION">
+
+    <div class="controls">
+        <button onclick="startWork()">INITIATE</button>
+        <button onclick="endWork()">TERMINATE</button>
+    </div>
+    <button style="width: 100%; border-color: #444; color: #666;" onclick="clearHistory()">PURGE DATA</button>
+
+    <div id="historyLog" style="margin-top: 20px;">
+        <h2>System Logs</h2>
+    </div>
+</div>
+
+<script>
+    document.getElementById('workDate').valueAsDate = new Date();
+    let startTime;
+
+    function updateNodes(activeId) {
+        document.querySelectorAll('.node').forEach(n => n.classList.remove('active'));
+        document.getElementById(activeId).classList.add('active');
+    }
+
+    function startWork() {
+        startTime = new Date();
+        updateNodes('n-running');
+    }
+
+    function endWork() {
+        if (!startTime) return alert("System idle.");
+        const duration = Math.round((new Date() - startTime) / 60000);
+        const session = { id: Date.now(), date: document.getElementById('workDate').value, task: document.getElementById('taskName').value || "NO ID", duration };
+        
+        let log = JSON.parse(localStorage.getItem('nexusLogs') || '[]');
+        log.unshift(session);
+        localStorage.setItem('nexusLogs', JSON.stringify(log));
+        
+        updateNodes('n-end');
+        render();
+        startTime = null;
+    }
+
+    function deleteSession(id) {
+        let log = JSON.parse(localStorage.getItem('nexusLogs') || '[]');
+        log = log.filter(s => s.id !== id);
+        localStorage.setItem('nexusLogs', JSON.stringify(log));
+        render();
+    }
+
+    function clearHistory() { if(confirm("Purge all logs?")) { localStorage.removeItem('nexusLogs'); render(); } }
+
+    function render() {
+        const log = JSON.parse(localStorage.getItem('nexusLogs') || '[]');
+        document.getElementById('historyLog').innerHTML = '<h2>System Logs</h2>' + log.map(s => `
+            <div class="history-item">
+                <span>${s.date} | ${s.task} | ${s.duration} MIN</span>
+                <button class="del-btn" onclick="deleteSession(${s.id})">×</button>
+            </div>
+        `).join('');
+    }
+
+    render();
+</script>
+
+</body>
+</html>
